@@ -1,0 +1,10 @@
+{
+  "siteConfigurations": {
+    "google.com": {
+      "acceptedStatusCodes": ["200", "405"]
+    },
+    "default": {
+      "acceptedStatusCodes": ["200", "302"]
+    }
+  }
+}

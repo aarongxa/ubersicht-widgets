@@ -1,34 +1,34 @@
 import { run, React } from 'uebersicht'
 
-// Define your apps here
-const apps = [
-  { name: 'VSCode', command: 'open -a "Visual Studio Code"' },
-  { name: 'iTerm2', command: 'open -a iTerm' },
-  { name: 'Chrome', command: 'open -a "Google Chrome"' }
-];
+// Load apps from JSON file
+let apps = [];
 
-// Define your sites here
-const sites = [
-  { url: 'https://google.com', name: 'Google' },
-  { url: 'https://x.com', name: 'X' },
-  { url: 'https://youtube.com', name: 'YouTube' },
-  { url: 'https://netflix.com', name: 'Netflix' },
-  { url: 'https://spotify.com', name: 'Spotify' },
-  { url: 'https://reddit.com', name: 'Reddit' },
-  { url: 'https://twitch.tv', name: 'Twitch' },
-  { url: 'https://tiktok.com', name: 'TikTok' },
-  { url: 'https://instagram.com', name: 'Instagram' },
-  { url: 'https://facebook.com', name: 'Facebook' },
-  { url: 'https://twitter.com', name: 'Twitter' },
-  { url: 'https://linkedin.com', name: 'LinkedIn' },
-  { url: 'https://github.com', name: 'GitHub' },
-  { url: 'https://gitlab.com', name: 'GitLab' },
-  { url: 'https://bitbucket.org', name: 'Bitbucket' },
-  { url: 'https://medium.com', name: 'Medium' },
-  { url: 'https://dev.to', name: 'DEV' },
-  { url: 'https://codesandbox.io', name: 'CodeSandbox' },
-  { url: 'https://repl.it', name: 'Repl.it' },
-];
+// Function to load apps from JSON file
+const loadApps = async () => {
+  try {
+    const appsData = await run('cat ~/ubersicht-widgets/AppsLinksToDo/apps.json');
+    return JSON.parse(appsData);
+  } catch (error) {
+    console.error('Error loading apps:', error);
+    // Fallback to empty array if file cannot be loaded
+    return [];
+  }
+};
+
+// Load sites from JSON file
+let sites = [];
+
+// Function to load sites from JSON file
+const loadSites = async () => {
+  try {
+    const sitesData = await run('cat ~/ubersicht-widgets/AppsLinksToDo/sites.json');
+    return JSON.parse(sitesData);
+  } catch (error) {
+    console.error('Error loading sites:', error);
+    // Fallback to empty array if file cannot be loaded
+    return [];
+  }
+};
 
 export const command = "echo Hello && cat ~/.todo_notes_content 2>/dev/null || echo ''"
 
@@ -92,19 +92,11 @@ export const className = `
     font-weight: bold;
   }
 
-  .vpn-connected {
+  .sites-healthy {
     color: #4CAF50;
   }
 
-  .vpn-disconnected {
-    color: #F44336;
-  }
-
-  .sites-online {
-    color: #4CAF50;
-  }
-
-  .sites-offline {
+  .sites-unhealthy {
     color: #F44336;
   }
 
@@ -261,18 +253,23 @@ class Widget extends React.Component {
     super(props);
     this.state = {
       siteStatus: {},
-      vpnStatus: false,
       appsSectionFolded: false,
       linksSectionFolded: false,
       todoSectionFolded: false,
       todoContent: props.output.split('\n')[1] || '',
-      saveStatus: ''
+      saveStatus: '',
+      sitesLoaded: false,
+      appsLoaded: false
     };
     this.handleTodoChange = this.handleTodoChange.bind(this);
     this.handleSave = this.handleSave.bind(this);
   }
 
-  componentDidMount() {
+  async componentDidMount() {
+    // Load apps and sites first, then check status
+    apps = await loadApps();
+    sites = await loadSites();
+    this.setState({ appsLoaded: true, sitesLoaded: true });
     this.checkStatus();
   }
 
@@ -289,7 +286,7 @@ class Widget extends React.Component {
       const result = await run(`curl -I --max-time 5 -s ${url} | head -n 1`);
       
       // Read site configuration from external file
-      const configResult = await run('cat ~/ubersicht-widgets/site-config.json 2>/dev/null || echo "{}"');
+      const configResult = await run('cat ~/ubersicht-widgets/AppsLinksToDo/site-config.json 2>/dev/null || echo "{}"');
       let config;
       
       try {
@@ -322,26 +319,27 @@ class Widget extends React.Component {
       return false;
     }
   }
-// Cisco AnyConnect VPN Status on Mac
-  checkVPNStatus() {
-    return run('/opt/cisco/anyconnect/bin/vpn status')
-      .then(result => result.includes('Connected'))
-      .catch(() => false);
-  }
 
   checkStatus() {
+    console.log('Checking status for sites:', sites);
     Promise.all(sites.map(site => this.checkSiteAvailability(site.url)))
       .then(results => {
+        console.log('Site check results:', results);
         const statuses = {};
         sites.forEach((site, index) => {
           statuses[site.url] = results[index];
         });
-        return statuses;
+        console.log('Final site statuses:', statuses);
+        this.setState({ siteStatus: statuses });
       })
-      .then(siteStatus => {
-        this.checkVPNStatus().then(vpnStatus => {
-          this.setState({ siteStatus, vpnStatus });
+      .catch(error => {
+        console.error('Error in checkStatus:', error);
+        // Set all sites to false if there's an error
+        const statuses = {};
+        sites.forEach(site => {
+          statuses[site.url] = false;
         });
+        this.setState({ siteStatus: statuses });
       });
   }
 
@@ -354,19 +352,26 @@ class Widget extends React.Component {
   }
 
   getSiteStatus() {
-    const { siteStatus, vpnStatus } = this.state;
-    if (!vpnStatus) return null;
-
-    const offlineSites = sites.filter(site => !siteStatus[site.url]);
-    if (offlineSites.length === 0) {
-      return <div className="status sites-online">All Sites Online</div>;
-    } else {
-      return (
-        <div className="status sites-offline">
-          Offline: {offlineSites.map(site => site.name).join(', ')}
-        </div>
-      );
-    }
+    const { siteStatus } = this.state;
+    
+    console.log('getSiteStatus - siteStatus:', siteStatus);
+    console.log('getSiteStatus - sites:', sites);
+    
+    const totalSites = sites.length;
+    const healthySites = sites.filter(site => {
+      const isHealthy = siteStatus[site.url];
+      console.log(`Site ${site.url} (${site.name}): ${isHealthy}`);
+      return isHealthy;
+    }).length;
+    const allHealthy = healthySites === totalSites;
+    
+    console.log(`Total: ${totalSites}, Healthy: ${healthySites}, All healthy: ${allHealthy}`);
+    
+    return (
+      <div className={`status ${allHealthy ? 'sites-healthy' : 'sites-unhealthy'}`}>
+        {healthySites}/{totalSites} websites healthy
+      </div>
+    );
   }
 
   toggleSection(section) {
@@ -389,7 +394,7 @@ class Widget extends React.Component {
   }
 
   render() {
-    const { vpnStatus, appsSectionFolded, linksSectionFolded, todoSectionFolded, todoContent, saveStatus } = this.state;
+    const { appsSectionFolded, linksSectionFolded, todoSectionFolded, todoContent, saveStatus } = this.state;
 
     return (
       <div>
@@ -403,14 +408,18 @@ class Widget extends React.Component {
           </div>
           {!appsSectionFolded && (
             <ul>
-              {apps.map((app, index) => (
-                <li key={index}>
-                  <span className="arrow">→</span>
-                  <button onClick={() => this.launchApp(app.command)}>
-                    {app.name}
-                  </button>
-                </li>
-              ))}
+              {this.state.appsLoaded ? (
+                apps.map((app, index) => (
+                  <li key={index}>
+                    <span className="arrow">→</span>
+                    <button onClick={() => this.launchApp(app.command)}>
+                      {app.name}
+                    </button>
+                  </li>
+                ))
+              ) : (
+                <li>Loading apps...</li>
+              )}
             </ul>
           )}
         </div>
@@ -425,21 +434,22 @@ class Widget extends React.Component {
           </div>
           {!linksSectionFolded && (
             <ul>
-              {sites.map((site, index) => (
-                <li key={index}>
-                  <span className="arrow">→</span>
-                  <a onClick={() => this.openURL(site.url)}>
-                    {site.name}
-                  </a>
-                </li>
-              ))}
+              {this.state.sitesLoaded ? (
+                sites.map((site, index) => (
+                  <li key={index}>
+                    <span className="arrow">→</span>
+                    <a onClick={() => this.openURL(site.url)}>
+                      {site.name}
+                    </a>
+                  </li>
+                ))
+              ) : (
+                <li>Loading sites...</li>
+              )}
             </ul>
           )}
         </div>
         <div className="separator"></div>
-        <div className={`status ${vpnStatus ? 'vpn-connected' : 'vpn-disconnected'}`}>
-          {vpnStatus ? 'VPN Connected' : 'VPN Disconnected'}
-        </div>
         {this.getSiteStatus()}
         <div className="separator"></div>
         <div className="section">

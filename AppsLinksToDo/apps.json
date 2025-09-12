@@ -1,0 +1,5 @@
+[
+  { "name": "Cursor", "command": "open -a \"Cursor\"" },
+  { "name": "iTerm2", "command": "open -a iTerm" },
+  { "name": "Zen Browser", "command": "open -a Zen" }
+]

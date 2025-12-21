@@ -1,8 +1,0 @@
-[
-  { "url": "https://google.com", "name": "Google" },
-  { "url": "https://x.com", "name": "X" },
-  { "url": "https://youtube.com", "name": "YouTube" },
-  { "url": "https://netflix.com", "name": "Netflix" },
-  { "url": "https://repl.it", "name": "Repl.it" },
-  { "url": "https://news.ycombinator.com", "name": "Hacker News" }
-]

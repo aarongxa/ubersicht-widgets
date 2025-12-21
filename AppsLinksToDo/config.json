@@ -1,0 +1,83 @@
+{
+  "widget": {
+    "position": "middle-left",
+    "width": 300,
+    "marginFromEdge": 20,
+    "refreshFrequency": 5000,
+    "debug": false
+  },
+  "animations": {
+    "enabled": true,
+    "hoverTransition": {
+      "duration": 0.3,
+      "easing": "ease"
+    },
+    "sectionFold": {
+      "enabled": true,
+      "duration": 0.25,
+      "easing": "ease-out"
+    },
+    "listStagger": {
+      "enabled": true,
+      "delay": 0.05,
+      "initialDelay": 0.1
+    },
+    "fadeIn": {
+      "enabled": true,
+      "duration": 0.4,
+      "easing": "ease-out"
+    },
+    "hoverScale": {
+      "enabled": true,
+      "scale": 1.02
+    }
+  },
+  "theme": {
+    "fontFamily": "'SF Mono', Menlo, monospace",
+    "fontSize": 12,
+    "headerFontSize": 14,
+    "textColor": "rgba(255, 255, 255, 0.9)",
+    "textColorHover": "#ffffff",
+    "accentColor": "#4CAF50",
+    "errorColor": "#F44336",
+    "separatorColor": "rgba(255, 255, 255, 0.3)",
+    "backgroundHover": "rgba(255, 255, 255, 0.2)",
+    "inputBackground": "rgba(0, 0, 0, 0.3)"
+  },
+  "sections": {
+    "apps": {
+      "enabled": true,
+      "startFolded": false
+    },
+    "links": {
+      "enabled": true,
+      "startFolded": false
+    },
+    "siteStatus": {
+      "enabled": true
+    },
+    "todo": {
+      "enabled": true,
+      "startFolded": false
+    }
+  },
+  "apps": [
+    { "name": "Cursor", "command": "open -a \"Cursor\"" },
+    { "name": "Ghostty", "command": "open -a Ghostty" },
+    { "name": "Zen Browser", "command": "open -a Zen" }
+  ],
+  "sites": [
+    { "url": "https://google.com", "name": "Google" },
+    { "url": "https://x.com", "name": "X" },
+    { "url": "https://youtube.com", "name": "YouTube" },
+    { "url": "https://netflix.com", "name": "Netflix" },
+    { "url": "https://news.ycombinator.com", "name": "Hacker News" },
+    { "url": "https://duckduckgo.com", "name": "DuckDuckGo" }
+  ],
+  "siteHealthCheck": {
+    "timeout": 5,
+    "defaultAcceptedStatusCodes": ["200", "301", "302", "403", "405"],
+    "siteOverrides": {}
+  }
+}
+

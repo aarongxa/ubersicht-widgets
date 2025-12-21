@@ -1,0 +1,28 @@
+{
+  "color": "white",
+  "glowColor": "white",
+  "workMinutes": 25,
+  "workSeconds": 0,
+  "shortBreakMinutes": 5,
+  "shortBreakSeconds": 0,
+  "longBreakMinutes": 15,
+  "longBreakSeconds": 0,
+  "sessionsBeforeLongBreak": 4,
+  "position": "top left",
+  "size": 125,
+  "showSeconds": true,
+  "enableDND": true,
+  "showSessionCount": false,
+  "enableGlow": true,
+  "enableGlowPulse": true,
+  "enableUrgencyColors": true,
+  "enableAppleNotes": true,
+  "appleNotesFolder": "Pomodoro Stats",
+  "focusTracking": {
+    "enabled": true,
+    "distractingApps": ["Discord", "Slack", "Messages", "Mail", "Twitter"],
+    "distractingSites": ["twitter.com", "x.com", "youtube.com", "reddit.com", "facebook.com", "instagram.com", "tiktok.com", "netflix.com", "twitch.tv"],
+    "alertCooldown": 30,
+    "showDistractionCount": true
+  }
+}

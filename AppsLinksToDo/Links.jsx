@@ -1,194 +1,356 @@
 import { run, React } from 'uebersicht'
 
-// Load apps from JSON file
-let apps = [];
-
-// Function to load apps from JSON file
-const loadApps = async () => {
-  try {
-    const appsData = await run('cat ~/ubersicht-widgets/AppsLinksToDo/apps.json');
-    return JSON.parse(appsData);
-  } catch (error) {
-    console.error('Error loading apps:', error);
-    // Fallback to empty array if file cannot be loaded
-    return [];
+// Default configuration (used as fallback)
+const DEFAULT_CONFIG = {
+  widget: {
+    position: "middle-left",
+    width: 300,
+    marginFromEdge: 20,
+    refreshFrequency: 5000,
+    debug: false
+  },
+  animations: {
+    enabled: true,
+    hoverTransition: { duration: 0.3, easing: "ease" },
+    sectionFold: { enabled: true, duration: 0.25, easing: "ease-out" },
+    listStagger: { enabled: true, delay: 0.05, initialDelay: 0.1 },
+    fadeIn: { enabled: true, duration: 0.4, easing: "ease-out" },
+    hoverScale: { enabled: true, scale: 1.02 }
+  },
+  theme: {
+    fontFamily: "'Futura', sans-serif",
+    fontSize: 12,
+    headerFontSize: 14,
+    textColor: "rgba(255, 255, 255, 0.9)",
+    textColorHover: "#ffffff",
+    accentColor: "#4CAF50",
+    errorColor: "#F44336",
+    separatorColor: "rgba(255, 255, 255, 0.3)",
+    backgroundHover: "rgba(255, 255, 255, 0.2)",
+    inputBackground: "rgba(0, 0, 0, 0.3)"
+  },
+  sections: {
+    apps: { enabled: true, startFolded: false },
+    links: { enabled: true, startFolded: false },
+    siteStatus: { enabled: true },
+    todo: { enabled: true, startFolded: false }
+  },
+  apps: [],
+  sites: [],
+  siteHealthCheck: {
+    timeout: 5,
+    defaultAcceptedStatusCodes: ["200", "301", "302"],
+    siteOverrides: {}
   }
 };
 
-// Load sites from JSON file
-let sites = [];
+// Configuration cache
+let configCache = null;
 
-// Function to load sites from JSON file
-const loadSites = async () => {
+// Load configuration from unified JSON file
+const loadConfig = async () => {
   try {
-    const sitesData = await run('cat ~/ubersicht-widgets/AppsLinksToDo/sites.json');
-    return JSON.parse(sitesData);
+    const configData = await run('cat ~/ubersicht-widgets/AppsLinksToDo/config.json');
+    const config = JSON.parse(configData);
+    // Merge with defaults to ensure all properties exist
+    configCache = {
+      ...DEFAULT_CONFIG,
+      ...config,
+      widget: { ...DEFAULT_CONFIG.widget, ...config.widget },
+      animations: {
+        ...DEFAULT_CONFIG.animations,
+        ...config.animations,
+        hoverTransition: { ...DEFAULT_CONFIG.animations.hoverTransition, ...config.animations?.hoverTransition },
+        sectionFold: { ...DEFAULT_CONFIG.animations.sectionFold, ...config.animations?.sectionFold },
+        listStagger: { ...DEFAULT_CONFIG.animations.listStagger, ...config.animations?.listStagger },
+        fadeIn: { ...DEFAULT_CONFIG.animations.fadeIn, ...config.animations?.fadeIn },
+        hoverScale: { ...DEFAULT_CONFIG.animations.hoverScale, ...config.animations?.hoverScale }
+      },
+      theme: { ...DEFAULT_CONFIG.theme, ...config.theme },
+      sections: {
+        apps: { ...DEFAULT_CONFIG.sections.apps, ...config.sections?.apps },
+        links: { ...DEFAULT_CONFIG.sections.links, ...config.sections?.links },
+        siteStatus: { ...DEFAULT_CONFIG.sections.siteStatus, ...config.sections?.siteStatus },
+        todo: { ...DEFAULT_CONFIG.sections.todo, ...config.sections?.todo }
+      },
+      siteHealthCheck: { ...DEFAULT_CONFIG.siteHealthCheck, ...config.siteHealthCheck }
+    };
+    return configCache;
   } catch (error) {
-    console.error('Error loading sites:', error);
-    // Fallback to empty array if file cannot be loaded
-    return [];
+    console.error('Error loading config:', error);
+    return DEFAULT_CONFIG;
+  }
+};
+
+// Debug logger - only logs when debug mode is enabled
+const debugLog = (config, ...args) => {
+  if (config?.widget?.debug) {
+    console.log('[Links Widget]', ...args);
   }
 };
 
 export const command = "echo Hello && cat ~/.todo_notes_content 2>/dev/null || echo ''"
 
-export const refreshFrequency = 5000 // Refresh every 5 seconds
+export const refreshFrequency = 5000
 
-export const className = `
-  left: 20px;
-  top: 50%;
-  transform: translateY(-50%);
-  background-color: transparent;
-  font-family: 'Futura', sans-serif;
-  font-weight: 300;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.9);
-  width: 300px;
-
-  ul {
-    list-style-type: none;
-    padding: 0;
-    margin: 0 0 10px 0;
-  }
-
-  li {
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-  }
-
-  .arrow {
-    margin-right: 5px;
-    color: white;
-  }
-
-  a, button {
-    color: rgba(255, 255, 255, 0.9);
-    text-decoration: none;
-    transition: all 0.3s ease;
-    cursor: pointer;
-    padding: 2px 4px;
-    border-radius: 3px;
-    background: none;
-    border: none;
-    font-size: 12px;
-    font-family: inherit;
-  }
-
-  a:hover, button:hover {
-    background-color: rgba(255, 255, 255, 0.2);
-    color: #ffffff;
-  }
-
-  .separator {
-    width: 100%;
-    height: 1px;
-    background-color: rgba(255, 255, 255, 0.3);
-    margin: 10px 0;
-  }
-
-  .status {
-    font-size: 10px;
-    font-weight: bold;
-  }
-
-  .sites-healthy {
-    color: #4CAF50;
-  }
-
-  .sites-unhealthy {
-    color: #F44336;
-  }
-
-  .section-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-    font-weight: bold;
-    font-size: 14px;
-  }
-
-  .fold-icon {
-    cursor: pointer;
-    width: 14px;
-    height: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    border-radius: 2px;
-    margin-left: 8px;
-  }
-
-  .fold-icon::after {
-    content: '';
-    display: block;
-    width: 0;
-    height: 0;
-    border-left: 3px solid transparent;
-    border-right: 3px solid transparent;
-  }
-
-  .fold-icon.folded::after {
-    border-top: 5px solid rgba(255, 255, 255, 0.9);
-  }
-
-  .fold-icon.unfolded::after {
-    border-bottom: 5px solid rgba(255, 255, 255, 0.9);
-  }
-
-  textarea {
-    width: 100%;
-    height: 100px;
-    background-color: rgba(0, 0, 0, 0.3);
-    border: none;
-    border-radius: 3px;
-    color: rgba(255, 255, 255, 0.9);
-    padding: 2px 4px;
-    font-size: 12px;
-    resize: vertical;
-    font-family: inherit;
-    transition: all 0.3s ease;
-  }
-
-  textarea:focus {
-    outline: none;
-    background-color: rgba(255, 255, 255, 0.2);
-    color: #ffffff;
-  }
-
-  .section {
-    margin-bottom: 20px;
-  }
-
-  .save-container {
-    display: flex;
-    align-items: center;
-    margin-top: 5px;
-  }
-
-  .save-button {
+// Generate CSS based on configuration
+const generateClassName = (config) => {
+  const { widget, theme, animations } = config;
+  const isRight = widget.position === "middle-right";
+  const animEnabled = animations?.enabled !== false;
+  
+  // Animation timing
+  const hoverDur = animations?.hoverTransition?.duration || 0.3;
+  const hoverEase = animations?.hoverTransition?.easing || 'ease';
+  const foldDur = animations?.sectionFold?.duration || 0.25;
+  const foldEase = animations?.sectionFold?.easing || 'ease-out';
+  const fadeDur = animations?.fadeIn?.duration || 0.4;
+  const fadeEase = animations?.fadeIn?.easing || 'ease-out';
+  const hoverScale = animations?.hoverScale?.enabled !== false ? (animations?.hoverScale?.scale || 1.02) : 1;
+  
+  return `
+    ${isRight ? 'right' : 'left'}: ${widget.marginFromEdge}px;
+    top: 50%;
+    transform: translateY(-50%);
     background-color: transparent;
-    color: rgba(255, 255, 255, 0.9);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    border-radius: 3px;
-    padding: 2px 8px;
-    font-size: 10px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
+    font-family: ${theme.fontFamily};
+    font-weight: 300;
+    font-size: ${theme.fontSize}px;
+    color: ${theme.textColor};
+    width: ${widget.width}px;
+    ${isRight ? 'text-align: right;' : ''}
 
-  .save-button:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
+    /* Fade in animation */
+    ${animEnabled && animations?.fadeIn?.enabled !== false ? `
+    @keyframes widgetFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-50%) translateX(${isRight ? '10px' : '-10px'});
+      }
+      to {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+      }
+    }
+    animation: widgetFadeIn ${fadeDur}s ${fadeEase} forwards;
+    ` : ''}
 
-  .save-status {
-    margin-left: 10px;
-    font-size: 10px;
-    color: #4CAF50;
-  }
-`
+    /* Stagger animation for list items */
+    @keyframes itemSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(${isRight ? '10px' : '-10px'});
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    /* Section fold animation */
+    @keyframes sectionExpand {
+      from {
+        opacity: 0;
+        max-height: 0;
+        transform: translateY(-5px);
+      }
+      to {
+        opacity: 1;
+        max-height: 500px;
+        transform: translateY(0);
+      }
+    }
+
+    ul {
+      list-style-type: none;
+      padding: 0;
+      margin: 0 0 10px 0;
+    }
+
+    li {
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      ${isRight ? 'flex-direction: row-reverse;' : ''}
+      ${animEnabled && animations?.listStagger?.enabled !== false ? `
+      opacity: 0;
+      animation: itemSlideIn 0.3s ${fadeEase} forwards;
+      ` : ''}
+    }
+
+    .arrow {
+      ${isRight ? 'margin-left: 5px;' : 'margin-right: 5px;'}
+      color: white;
+      ${animEnabled ? `transition: transform ${hoverDur}s ${hoverEase};` : ''}
+    }
+
+    a, button {
+      color: ${theme.textColor};
+      text-decoration: none;
+      ${animEnabled ? `transition: all ${hoverDur}s ${hoverEase};` : ''}
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 3px;
+      background: none;
+      border: none;
+      font-size: ${theme.fontSize}px;
+      font-family: inherit;
+    }
+
+    a:hover, button:hover {
+      background-color: ${theme.backgroundHover};
+      color: ${theme.textColorHover};
+      ${animEnabled && hoverScale !== 1 ? `transform: scale(${hoverScale});` : ''}
+    }
+
+    li:hover .arrow {
+      ${animEnabled ? `transform: translateX(${isRight ? '-3px' : '3px'});` : ''}
+    }
+
+    .separator {
+      width: 100%;
+      height: 1px;
+      background-color: ${theme.separatorColor};
+      margin: 10px 0;
+      ${animEnabled ? `transition: opacity ${hoverDur}s ${hoverEase};` : ''}
+    }
+
+    .status {
+      font-size: ${theme.fontSize - 2}px;
+      font-weight: bold;
+      ${animEnabled ? `transition: all ${hoverDur}s ${hoverEase};` : ''}
+    }
+
+    .sites-healthy {
+      color: ${theme.accentColor};
+    }
+
+    .sites-unhealthy {
+      color: ${theme.errorColor};
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-weight: bold;
+      font-size: ${theme.headerFontSize}px;
+      ${isRight ? 'flex-direction: row-reverse;' : ''}
+    }
+
+    .fold-icon {
+      cursor: pointer;
+      width: 14px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid ${theme.textColor};
+      border-radius: 2px;
+      ${isRight ? 'margin-right: 8px;' : 'margin-left: 8px;'}
+      ${animEnabled ? `transition: transform ${foldDur}s ${foldEase}, border-color ${hoverDur}s ${hoverEase};` : ''}
+    }
+
+    .fold-icon:hover {
+      border-color: ${theme.textColorHover};
+    }
+
+    .fold-icon::after {
+      content: '';
+      display: block;
+      width: 0;
+      height: 0;
+      border-left: 3px solid transparent;
+      border-right: 3px solid transparent;
+      ${animEnabled ? `transition: transform ${foldDur}s ${foldEase};` : ''}
+    }
+
+    .fold-icon.folded::after {
+      border-top: 5px solid ${theme.textColor};
+    }
+
+    .fold-icon.unfolded::after {
+      border-bottom: 5px solid ${theme.textColor};
+    }
+
+    .section-content {
+      overflow: hidden;
+      ${animEnabled && animations?.sectionFold?.enabled !== false ? `
+      animation: sectionExpand ${foldDur}s ${foldEase} forwards;
+      ` : ''}
+    }
+
+    .section-content.folding {
+      animation: sectionExpand ${foldDur}s ${foldEase} reverse forwards;
+    }
+
+    textarea {
+      width: 100%;
+      height: 100px;
+      background-color: ${theme.inputBackground};
+      border: none;
+      border-radius: 3px;
+      color: ${theme.textColor};
+      padding: 2px 4px;
+      font-size: ${theme.fontSize}px;
+      resize: vertical;
+      font-family: inherit;
+      ${animEnabled ? `transition: all ${hoverDur}s ${hoverEase};` : ''}
+    }
+
+    textarea:focus {
+      outline: none;
+      background-color: ${theme.backgroundHover};
+      color: ${theme.textColorHover};
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+
+    .save-container {
+      display: flex;
+      align-items: center;
+      margin-top: 5px;
+      ${isRight ? 'flex-direction: row-reverse;' : ''}
+    }
+
+    .save-button {
+      background-color: transparent;
+      color: ${theme.textColor};
+      border: 1px solid ${theme.separatorColor};
+      border-radius: 3px;
+      padding: 2px 8px;
+      font-size: ${theme.fontSize - 2}px;
+      cursor: pointer;
+      ${animEnabled ? `transition: all ${hoverDur}s ${hoverEase};` : ''}
+    }
+
+    .save-button:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      ${animEnabled && hoverScale !== 1 ? `transform: scale(${hoverScale});` : ''}
+    }
+
+    .save-status {
+      ${isRight ? 'margin-right: 10px;' : 'margin-left: 10px;'}
+      font-size: ${theme.fontSize - 2}px;
+      color: ${theme.accentColor};
+      ${animEnabled ? `
+      opacity: 0;
+      animation: itemSlideIn 0.3s ${fadeEase} forwards;
+      ` : ''}
+    }
+
+    .loading {
+      opacity: 0.6;
+      font-style: italic;
+    }
+  `;
+};
+
+// Use default className initially - will be updated dynamically
+export const className = generateClassName(DEFAULT_CONFIG);
 
 const getCurrentDate = () => {
   const date = new Date();
@@ -199,30 +361,21 @@ const saveToAppleNotes = () => {
   const script = `
 osascript -e '
 try
-  -- Get content from the file
   set content to do shell script "cat ~/.todo_notes_content"
-  
-  -- Get the current date in YYYY-MM-DD format
   set currentDate to do shell script "date +%Y-%m-%d"
   
-  -- Tell the Notes application
   tell application "Notes"
-    
-    -- Check if the folder "Macbook Notes" exists, and create it if not
     if not (exists folder "Macbook Notes") then
       make new folder with properties {name:"Macbook Notes"}
     end if
     
-    -- Check if a note with today’s date already exists in the folder
     set noteCount to count of (notes of folder "Macbook Notes" whose name is "To-Do " & currentDate)
     
     if noteCount > 0 then
-      -- If the note exists, update its body by appending new content
       set todoNote to (first note of folder "Macbook Notes" whose name is "To-Do " & currentDate)
       set existingContent to body of todoNote
       set body of todoNote to existingContent & return & return & content
     else
-      -- If the note does not exist, create a new note with today’s date and the content
       make new note at folder "Macbook Notes" with properties {name:"To-Do " & currentDate, body:content}
     end if
   end tell
@@ -233,15 +386,8 @@ on error errMsg
   return "An error occurred: " & errMsg
 end try
 '
-
   `;
-  return run(script).then(result => {
-    console.log("AppleScript result:", result);
-    return result;
-  }).catch(error => {
-    console.error("AppleScript error:", error);
-    return "Error: " + error;
-  });
+  return run(script).catch(error => "Error: " + error);
 };
 
 const saveToFile = (content) => {
@@ -252,89 +398,80 @@ class Widget extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
+      config: DEFAULT_CONFIG,
       siteStatus: {},
       appsSectionFolded: false,
       linksSectionFolded: false,
       todoSectionFolded: false,
       todoContent: props.output.split('\n')[1] || '',
       saveStatus: '',
-      sitesLoaded: false,
-      appsLoaded: false
+      configLoaded: false
     };
     this.handleTodoChange = this.handleTodoChange.bind(this);
     this.handleSave = this.handleSave.bind(this);
   }
 
   async componentDidMount() {
-    // Load apps and sites first, then check status
-    apps = await loadApps();
-    sites = await loadSites();
-    this.setState({ appsLoaded: true, sitesLoaded: true });
-    this.checkStatus();
+    const config = await loadConfig();
+    this.setState({ 
+      config,
+      configLoaded: true,
+      appsSectionFolded: config.sections.apps.startFolded,
+      linksSectionFolded: config.sections.links.startFolded,
+      todoSectionFolded: config.sections.todo.startFolded
+    });
+    this.checkStatus(config);
   }
 
   componentDidUpdate(prevProps) {
     if (this.props.output !== prevProps.output) {
-      this.checkStatus();
+      this.checkStatus(this.state.config);
       this.setState({ todoContent: this.props.output.split('\n')[1] || '' });
     }
   }
 
-  async checkSiteAvailability(url) {
+  async checkSiteAvailability(url, config) {
     try {
-      // Get the HTTP response
-      const result = await run(`curl -I --max-time 5 -s ${url} | head -n 1`);
+      const timeout = config.siteHealthCheck?.timeout || 5;
+      const result = await run(`curl -I --max-time ${timeout} -s ${url} | head -n 1`);
       
-      // Read site configuration from external file
-      const configResult = await run('cat ~/ubersicht-widgets/AppsLinksToDo/site-config.json 2>/dev/null || echo "{}"');
-      let config;
+      // Check for site-specific overrides first, then use defaults
+      const siteOverrides = config.siteHealthCheck?.siteOverrides || {};
+      let acceptedCodes = config.siteHealthCheck?.defaultAcceptedStatusCodes || ["200", "302"];
       
-      try {
-        config = JSON.parse(configResult);
-      } catch (parseError) {
-        console.warn('Failed to parse site-config.json, using defaults:', parseError);
-        config = { siteConfigurations: { default: { acceptedStatusCodes: ["200", "302"] } } };
-      }
-      
-      // Find configuration for this URL
-      const siteConfigurations = config.siteConfigurations || {};
-      let siteConfig = siteConfigurations.default || { acceptedStatusCodes: ["200", "302"] };
-      
-      // Check if there's a specific configuration for this URL
-      for (const [domain, domainConfig] of Object.entries(siteConfigurations)) {
-        if (domain !== 'default' && url.includes(domain)) {
-          siteConfig = domainConfig;
+      // Check if there's a specific override for this URL
+      for (const [domain, codes] of Object.entries(siteOverrides)) {
+        if (url.includes(domain)) {
+          acceptedCodes = codes;
           break;
         }
       }
       
-      // Check if any of the accepted status codes are present
-      const acceptedCodes = siteConfig.acceptedStatusCodes || ["200", "302"];
       return acceptedCodes.some(code => 
         result.includes(`HTTP/1.1 ${code}`) || result.includes(`HTTP/2 ${code}`)
       );
       
     } catch (error) {
-      console.error('Error checking site availability:', error);
+      debugLog(config, 'Error checking site availability:', error);
       return false;
     }
   }
 
-  checkStatus() {
-    console.log('Checking status for sites:', sites);
-    Promise.all(sites.map(site => this.checkSiteAvailability(site.url)))
+  checkStatus(config) {
+    const sites = config.sites || [];
+    debugLog(config, 'Checking status for sites:', sites.map(s => s.name));
+    
+    Promise.all(sites.map(site => this.checkSiteAvailability(site.url, config)))
       .then(results => {
-        console.log('Site check results:', results);
+        debugLog(config, 'Site check results:', results);
         const statuses = {};
         sites.forEach((site, index) => {
           statuses[site.url] = results[index];
         });
-        console.log('Final site statuses:', statuses);
         this.setState({ siteStatus: statuses });
       })
       .catch(error => {
-        console.error('Error in checkStatus:', error);
-        // Set all sites to false if there's an error
+        debugLog(config, 'Error in checkStatus:', error);
         const statuses = {};
         sites.forEach(site => {
           statuses[site.url] = false;
@@ -352,20 +489,12 @@ class Widget extends React.Component {
   }
 
   getSiteStatus() {
-    const { siteStatus } = this.state;
-    
-    console.log('getSiteStatus - siteStatus:', siteStatus);
-    console.log('getSiteStatus - sites:', sites);
+    const { siteStatus, config } = this.state;
+    const sites = config.sites || [];
     
     const totalSites = sites.length;
-    const healthySites = sites.filter(site => {
-      const isHealthy = siteStatus[site.url];
-      console.log(`Site ${site.url} (${site.name}): ${isHealthy}`);
-      return isHealthy;
-    }).length;
+    const healthySites = sites.filter(site => siteStatus[site.url]).length;
     const allHealthy = healthySites === totalSites;
-    
-    console.log(`Total: ${totalSites}, Healthy: ${healthySites}, All healthy: ${allHealthy}`);
     
     return (
       <div className={`status ${allHealthy ? 'sites-healthy' : 'sites-unhealthy'}`}>
@@ -381,99 +510,135 @@ class Widget extends React.Component {
   }
 
   handleTodoChange(event) {
-    const newContent = event.target.value;
-    this.setState({ todoContent: newContent, saveStatus: '' });
+    this.setState({ todoContent: event.target.value, saveStatus: '' });
   }
 
   handleSave() {
     const { todoContent } = this.state;
     saveToFile(todoContent);
-    saveToAppleNotes(todoContent);
+    saveToAppleNotes();
     this.setState({ saveStatus: 'Saved' });
     setTimeout(() => this.setState({ saveStatus: '' }), 2000);
   }
 
+  renderSection(title, foldedKey, enabled, content) {
+    if (!enabled) return null;
+    
+    const isFolded = this.state[foldedKey];
+    const { animations } = this.state.config;
+    const animEnabled = animations?.enabled !== false;
+    const sectionFoldEnabled = animEnabled && animations?.sectionFold?.enabled !== false;
+    
+    return (
+      <div className="section">
+        <div className="section-header">
+          <span>{title}</span>
+          <span 
+            className={`fold-icon ${isFolded ? 'folded' : 'unfolded'}`}
+            onClick={() => this.toggleSection(foldedKey)}
+          />
+        </div>
+        {!isFolded && (
+          <div className={sectionFoldEnabled ? 'section-content' : ''}>
+            {content}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   render() {
-    const { appsSectionFolded, linksSectionFolded, todoSectionFolded, todoContent, saveStatus } = this.state;
+    const { 
+      config, 
+      configLoaded, 
+      appsSectionFolded, 
+      linksSectionFolded, 
+      todoSectionFolded, 
+      todoContent, 
+      saveStatus 
+    } = this.state;
+    
+    const { sections, apps, sites } = config;
+    const isRight = config.widget.position === "middle-right";
+
+    if (!configLoaded) {
+      return <div className="loading">Loading...</div>;
+    }
+
+    // Apply dynamic styles
+    const dynamicStyle = {
+      [isRight ? 'right' : 'left']: `${config.widget.marginFromEdge}px`,
+      [isRight ? 'left' : 'right']: 'auto',
+      width: `${config.widget.width}px`,
+      textAlign: isRight ? 'right' : 'left'
+    };
+
+    // Animation settings
+    const { animations } = config;
+    const animEnabled = animations?.enabled !== false;
+    const staggerEnabled = animEnabled && animations?.listStagger?.enabled !== false;
+    const staggerDelay = animations?.listStagger?.delay || 0.05;
+    const initialDelay = animations?.listStagger?.initialDelay || 0.1;
+
+    // Helper to get stagger style for list items
+    const getStaggerStyle = (index) => {
+      if (!staggerEnabled) return {};
+      return { animationDelay: `${initialDelay + (index * staggerDelay)}s` };
+    };
 
     return (
-      <div>
-        <div className="section">
-          <div className="section-header">
-            <span>Apps</span>
-            <span 
-              className={`fold-icon ${appsSectionFolded ? 'folded' : 'unfolded'}`}
-              onClick={() => this.toggleSection('appsSectionFolded')}
+      <div style={dynamicStyle}>
+        {/* Apps Section */}
+        {this.renderSection('Apps', 'appsSectionFolded', sections.apps.enabled, (
+          <ul>
+            {apps.map((app, index) => (
+              <li key={index} style={getStaggerStyle(index)}>
+                <span className="arrow">{isRight ? '←' : '→'}</span>
+                <button onClick={() => this.launchApp(app.command)}>
+                  {app.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
+        
+        {sections.apps.enabled && sections.links.enabled && <div className="separator" />}
+        
+        {/* Links Section */}
+        {this.renderSection('Links', 'linksSectionFolded', sections.links.enabled, (
+          <ul>
+            {sites.map((site, index) => (
+              <li key={index} style={getStaggerStyle(index)}>
+                <span className="arrow">{isRight ? '←' : '→'}</span>
+                <a onClick={() => this.openURL(site.url)}>
+                  {site.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
+        
+        {sections.links.enabled && sections.siteStatus.enabled && <div className="separator" />}
+        
+        {/* Site Status */}
+        {sections.siteStatus.enabled && this.getSiteStatus()}
+        
+        {sections.siteStatus.enabled && sections.todo.enabled && <div className="separator" />}
+        
+        {/* To-Do Section */}
+        {this.renderSection('To-Do / Notes', 'todoSectionFolded', sections.todo.enabled, (
+          <div>
+            <textarea
+              value={todoContent}
+              onChange={this.handleTodoChange}
+              placeholder="Type your notes here..."
             />
-          </div>
-          {!appsSectionFolded && (
-            <ul>
-              {this.state.appsLoaded ? (
-                apps.map((app, index) => (
-                  <li key={index}>
-                    <span className="arrow">→</span>
-                    <button onClick={() => this.launchApp(app.command)}>
-                      {app.name}
-                    </button>
-                  </li>
-                ))
-              ) : (
-                <li>Loading apps...</li>
-              )}
-            </ul>
-          )}
-        </div>
-        <div className="separator"></div>
-        <div className="section">
-          <div className="section-header">
-            <span>Links</span>
-            <span 
-              className={`fold-icon ${linksSectionFolded ? 'folded' : 'unfolded'}`}
-              onClick={() => this.toggleSection('linksSectionFolded')}
-            />
-          </div>
-          {!linksSectionFolded && (
-            <ul>
-              {this.state.sitesLoaded ? (
-                sites.map((site, index) => (
-                  <li key={index}>
-                    <span className="arrow">→</span>
-                    <a onClick={() => this.openURL(site.url)}>
-                      {site.name}
-                    </a>
-                  </li>
-                ))
-              ) : (
-                <li>Loading sites...</li>
-              )}
-            </ul>
-          )}
-        </div>
-        <div className="separator"></div>
-        {this.getSiteStatus()}
-        <div className="separator"></div>
-        <div className="section">
-          <div className="section-header">
-            <span>To-Do / Notes</span>
-            <span 
-              className={`fold-icon ${todoSectionFolded ? 'folded' : 'unfolded'}`}
-              onClick={() => this.toggleSection('todoSectionFolded')}
-            />
-          </div>
-          {!todoSectionFolded && (
-            <div>
-              <textarea
-                value={todoContent}
-                onChange={this.handleTodoChange}
-                placeholder="Type your notes here..."
-              />
-              <div className="save-container">
-                <button className="save-button" onClick={this.handleSave}>Save</button>
-                <span className="save-status">{saveStatus}</span>
-              </div>
+            <div className="save-container">
+              <button className="save-button" onClick={this.handleSave}>Save</button>
+              <span className="save-status">{saveStatus}</span>
             </div>
-          )}
-        </div>
+          </div>
+        ))}
       </div>
     );
   }

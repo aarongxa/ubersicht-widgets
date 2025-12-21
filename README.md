@@ -1,160 +1,153 @@
-# AppsLinksToDo - Übersicht Widget
+# Übersicht Widget Collection
 
-A customizable macOS desktop widget for [Übersicht](http://tracesof.net/uebersicht/) that provides quick access to applications, websites, website health monitoring, and a note-taking interface.
+A curated set of desktop widgets for [Übersicht](http://tracesof.net/uebersicht/) — because your Mac desktop should do more than just sit there looking pretty.
 
-## Features
+These widgets are designed to keep you informed, focused, and productive without getting in your way. They live quietly on your desktop, ready when you need them.
 
-### 🚀 Quick App Launcher
-- Launch your favorite applications with one click
-- Configurable app list with custom launch commands
-- Clean, minimal interface with collapsible sections
+---
 
-### 🔗 Website Quick Links
-- One-click access to your most-used websites
-- Customizable link list
-- Visual indicators for easy navigation
+## What's Inside
 
-### 🌐 Website Health Monitoring
-- Real-time monitoring of website availability
-- Health status displayed as "X/Y websites healthy"
-- Color-coded status: Green when all sites are up, Red when any site is down
-- Checks websites every 5 seconds using curl
-- Configurable status codes for different sites
+### 🍅 [Orbital Pomodoro](./orbital-pomodoro/)
 
-### 📝 Notes & To-Do
-- Built-in note-taking interface
-- Auto-save to file system
-- Apple Notes integration - saves notes to a "Macbook Notes" folder
-- Date-organized notes with automatic daily note creation
+A sleek circular timer that takes the Pomodoro Technique seriously so you don't have to micromanage yourself.
+
+**The gist:** Click to start a 25-minute focus session. The ring fills up as time passes. When you get distracted (and it *knows* when you do), it turns red and judges you silently. After four sessions, you've earned a longer break.
+
+**Highlights:**
+- Detects when you wander off to Twitter, Discord, or wherever your attention goes
+- Tracks your focus score — try to keep that 100%, you can do it
+- Optionally turns on Do Not Disturb so you don't get pinged mid-flow
+- Logs your sessions to Apple Notes if you're into that kind of accountability
+
+### 👻 [Ghost System Monitor](./ghost-system-monitor/)
+
+A cyberpunk-themed dashboard that tells you everything happening under the hood. Think of it as neofetch, but it lives on your desktop and looks cooler.
+
+**The gist:** Glowing neon readouts for CPU, memory, disk, battery, temperature, and network info. The top 5 most CPU-hungry processes are right there so you know exactly what's making your fans spin up.
+
+**Highlights:**
+- Pulsing status indicators and scanline effects (very *Ghost in the Shell* vibes)
+- Live clock that actually updates every second
+- CPU temperature monitoring if you install `osx-cpu-temp`
+- Multiple color themes: Cyberpunk, Matrix, Sunset, Ocean — pick your aesthetic
+
+### 📋 [AppsLinksToDo](./AppsLinksToDo/)
+
+Your productivity sidebar: launch apps, access bookmarks, check if your sites are up, and manage a quick todo list. All in one compact widget.
+
+**The gist:** It's the stuff you reach for constantly, always visible. Click an app to launch it. Click a link to open it. Add a todo and actually get around to checking it off.
+
+**Highlights:**
+- Site status monitoring with green/red indicators — handy if you run servers
+- Collapsible sections so you can hide what you don't need right now
+- Todo list persists between restarts (stored in `~/.ubersicht-todo`)
+- Fully configurable via a clean `config.json`
+
+---
 
 ## Installation
 
-1. **Install Übersicht**: Download from [http://tracesof.net/uebersicht/](http://tracesof.net/uebersicht/)
+1. **Install Übersicht** from [tracesof.net/uebersicht](http://tracesof.net/uebersicht/) (or `brew install --cask ubersicht`)
 
-2. **Copy Widget**: Use the provided script to install the widget:
-   ```bash
-   ./copy2ubersicht.sh
-   ```
-   
-   Or manually copy the `AppsLinksToDo` folder to:
+2. **Copy the widget folders** you want to:
    ```
    ~/Library/Application Support/Übersicht/widgets/
    ```
 
-3. **Refresh Übersicht**: The widget should appear on your desktop automatically.
+3. **Refresh Übersicht** (or just wait — it picks up new widgets automatically)
+
+That's it. They should appear on your desktop.
+
+### Quick Copy Script
+
+There's a handy `copy2ubersicht.sh` script included that copies everything over for you:
+
+```bash
+./copy2ubersicht.sh
+```
+
+---
+
+## Making Them Play Nice Together
+
+These widgets were built with visual harmony in mind. Here are some tips for getting them to coexist peacefully:
+
+### Suggested Layout
+
+| Widget | Position | Why |
+|--------|----------|-----|
+| Orbital Pomodoro | `top left` | Small and unobtrusive, always visible |
+| AppsLinksToDo | `middle-left` | Easy reach for apps and links |
+| Ghost System Monitor | `right` | Dashboard-style info panel |
+
+### Visual Consistency
+
+All three widgets use similar font stacks (`SF Mono`, `Menlo`, monospace) so they look like they belong together. If you tweak fonts in one, consider doing the same in the others.
+
+The Ghost monitor's neon cyan (`#00ffd5`) pairs nicely with the Pomodoro's white glow. Or go full cyberpunk and give Pomodoro a matching `glowColor`.
+
+---
 
 ## Configuration
 
-### Adding/Removing Applications
+Each widget has its own config file (usually `config.json` or a `config` object in the JSX). Check the individual READMEs for all the options:
 
-Edit `AppsLinksToDo/apps.json`:
-```json
-[
-  { "name": "Cursor", "command": "open -a \"Cursor\"" },
-  { "name": "iTerm2", "command": "open -a iTerm" },
-  { "name": "Your App", "command": "open -a \"Your App Name\"" }
-]
-```
+- [Orbital Pomodoro Configuration](./orbital-pomodoro/README.md#configuration)
+- [Ghost System Monitor Configuration](./ghost-system-monitor/README.md#%EF%B8%8F-configuration)
+- [AppsLinksToDo Configuration](./AppsLinksToDo/README.md#configuration)
 
-### Adding/Removing Websites
+---
 
-Edit `AppsLinksToDo/sites.json`:
-```json
-[
-  { "url": "https://google.com", "name": "Google" },
-  { "url": "https://github.com", "name": "GitHub" },
-  { "url": "https://your-site.com", "name": "Your Site" }
-]
-```
+## Data & Storage
 
-### Customizing Health Check Status Codes
+These widgets store some state locally:
 
-Edit `AppsLinksToDo/site-config.json` to customize which HTTP status codes are considered "healthy":
-```json
-{
-  "siteConfigurations": {
-    "default": {
-      "acceptedStatusCodes": ["200", "301", "302", "403", "405"]
-    }
-  }
-}
-```
+| Widget | Storage Location | What's Saved |
+|--------|-----------------|--------------|
+| Orbital Pomodoro | `~/.pomodoro_stats` | Daily session history |
+| Orbital Pomodoro | Apple Notes | Session logs (optional) |
+| AppsLinksToDo | `~/.ubersicht-todo` | Your todo items |
 
-**Supported Status Codes:**
-- `200` - OK
-- `301` - Moved Permanently (redirect)
-- `302` - Found (redirect)
-- `403` - Forbidden (site is up but blocks HEAD requests)
-- `405` - Method Not Allowed (site is up but doesn't allow HEAD method)
+Nothing leaves your machine. No accounts, no sync, no telemetry.
 
-## Widget Layout
+---
 
-The widget appears on the left side of your screen and includes:
+## Requirements
 
-1. **Apps Section** - Collapsible list of quick-launch applications
-2. **Links Section** - Collapsible list of website shortcuts
-3. **Health Status** - Real-time website health monitoring
-4. **To-Do/Notes Section** - Text area for notes with save functionality
+- macOS (tested on recent versions, should work on anything Übersicht supports)
+- [Übersicht](http://tracesof.net/uebersicht/)
+- **Optional:** `osx-cpu-temp` for CPU temperature in Ghost (`brew install osx-cpu-temp`)
 
-## Styling
-
-The widget uses a modern, minimal design with:
-- Semi-transparent background
-- Futura font family
-- Smooth hover animations
-- Collapsible sections with arrow indicators
-- Color-coded health status
-
-## File Structure
-
-```
-AppsLinksToDo/
-├── Links.jsx           # Main widget component
-├── apps.json          # Application launcher configuration
-├── sites.json         # Website links and health monitoring targets
-└── site-config.json   # HTTP status code configuration
-```
-
-## Notes Integration
-
-### File System
-- Notes are automatically saved to `~/.todo_notes_content`
-- Content persists between widget refreshes
-
-### Apple Notes Integration
-- Notes are saved to "Macbook Notes" folder in Apple Notes app
-- Creates daily notes with format "To-Do YYYY-MM-DD"
-- Appends new content to existing daily notes
+---
 
 ## Troubleshooting
 
-### Health Monitoring Issues
-- Check that websites are accessible via curl: `curl -I --max-time 5 -s https://example.com`
-- Verify `site-config.json` includes appropriate status codes for your sites
-- Check browser console for debug logs
+**Widget not showing up?**
+- Make sure the folder is directly inside `~/Library/Application Support/Übersicht/widgets/`
+- Try refreshing widgets from the Übersicht menu bar icon
 
-### Widget Not Refreshing
-- Ensure Übersicht has proper permissions
-- Try refreshing the widget manually in Übersicht
-- Check that the refresh frequency (5 seconds) isn't being blocked
+**Site status always red?**
+- Some sites block curl requests or return non-standard status codes
+- Check the `siteHealthCheck.defaultAcceptedStatusCodes` in AppsLinksToDo config
 
-### Apple Notes Not Working
-- Ensure Apple Notes app is installed and accessible
-- Check that Übersicht has permissions to run AppleScript
-- Verify the "Macbook Notes" folder exists in Apple Notes
+**Focus tracking not working?**
+- Make sure the browser you're using is in the supported list
+- For Firefox/Zen, detection is based on window titles (less reliable than URL matching)
 
-## Technical Details
+**CPU temperature showing "N/A"?**
+- Install osx-cpu-temp: `brew install osx-cpu-temp`
 
-- **Refresh Rate**: 5 seconds
-- **Position**: Left side of screen, vertically centered
-- **Framework**: React with Übersicht
-- **Health Checks**: Uses curl with 5-second timeout
-- **Persistence**: File system + Apple Notes integration
+---
 
-## Contributing
+## Credits
 
-Feel free to submit issues and enhancement requests! The widget is designed to be easily customizable through the JSON configuration files.
+- Shell scripts in Ghost System Monitor adapted from [neofetch](https://github.com/dylanaraps/neofetch) by Dylan Araps
+- Built for [Übersicht](http://tracesof.net/uebersicht/) by Felix Hageloh
+
+---
 
 ## License
 
-This project is open source and available under the MIT License.
+Do what you want with these. Customize them, break them, make them your own. That's the point.
+

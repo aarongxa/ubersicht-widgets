@@ -1,7 +1,0 @@
-{
-  "siteConfigurations": {
-    "default": {
-      "acceptedStatusCodes": ["200", "301", "302", "403", "405"]
-    }
-  }
-}

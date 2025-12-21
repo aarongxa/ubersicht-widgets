@@ -2,6 +2,8 @@
 
 A minimal, circular Pomodoro timer widget for [Übersicht](http://tracesof.net/uebersicht/) with focus tracking, distraction detection, and Apple Notes integration.
 
+![Orbital Pomodoro Demo](feature-orbital-demo-gif.gif)
+
 ## Features
 
 - **Orbital Timer** — Clean circular progress ring with time display
@@ -130,4 +132,5 @@ orbital-pomodoro/
 
 - `~/.pomodoro_stats` — Daily session stats (JSON)
 - Apple Notes → "Pomodoro Stats" folder — Session logs
+
 

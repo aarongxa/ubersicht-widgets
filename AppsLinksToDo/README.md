@@ -176,3 +176,4 @@ AppsLinksToDo/
 - Adjust `marginFromEdge` to align with other widgets
 - Set `startFolded: true` on sections you don't need visible all the time
 
+

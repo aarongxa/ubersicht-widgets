@@ -79,8 +79,13 @@ const getTodayString = () => {
 };
 
 // Notify on completion
+// Play the sound directly rather than attaching it to the notification.
+// A notification and its sound are suppressed while a macOS Focus mode is
+// active, and enableDND turns Focus on during work sessions - which silences
+// the very alert that marks the end of the session.
 const notify = (message, sound = "Glass") => {
-  run(`osascript -e 'display notification "${message}" with title "Pomodoro" sound name "${sound}"'`);
+  run(`afplay /System/Library/Sounds/${sound}.aiff >/dev/null 2>&1 &`);
+  run(`osascript -e 'display notification "${message}" with title "Pomodoro"'`);
 };
 
 // Toggle Do Not Disturb
@@ -268,7 +273,12 @@ let configLoaded = false;
 const loadConfig = async () => {
   if (configLoaded) return;
   try {
-    const data = await run('cat ~/ubersicht-widgets/orbital-pomodoro/config.json 2>/dev/null');
+    // Ubersicht runs commands from the widgets directory, so read the config
+    // shipped next to this widget. The previous hardcoded path is kept as a
+    // fallback so existing setups keep working.
+    const data = await run(
+      'cat orbital-pomodoro/config.json 2>/dev/null || cat ~/ubersicht-widgets/orbital-pomodoro/config.json 2>/dev/null'
+    );
     const parsed = JSON.parse(data);
     config = { ...defaults, ...parsed };
     timer.duration = (config.workMinutes * 60) + (config.workSeconds || 0);
@@ -371,8 +381,14 @@ const Pomodoro = ({ output }) => {
     }
   }, [output]);
   
-  // Force re-render on each refresh cycle using output as trigger
-  React.useEffect(() => {}, [output]);
+  // Drive the countdown from an internal 1 Hz interval rather than from
+  // Ubersicht's refresh cycle. The refresh cycle spawned a shell process ten
+  // times a second only to read the clock, which this widget already reads
+  // through Date.now().
+  React.useEffect(() => {
+    const id = setInterval(() => forceUpdate(n => n + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   // Calculate elapsed time
   const getElapsed = () => {
@@ -522,7 +538,8 @@ const Pomodoro = ({ output }) => {
   const pulseAnimation = timer.isDistracted ? "pulseDistracted 1s ease-in-out infinite" :
                          (isUrgent ? "pulseUrgent 2s ease-in-out infinite" : "pulseSubtle 3s ease-in-out infinite");
 
-  // Calculate focus score (percentage of time not distracted)
+  // Focus score: a flat 5% penalty per counted distraction. This is a count,
+  // not a share of time - a 3 second and a 40 minute distraction cost the same.
   const sessionFocusTime = timer.running ? getElapsed() : timer.pausedAt;
   const focusScore = timer.distractionCount === 0 ? 100 : 
     Math.max(0, Math.round(100 - (timer.distractionCount * 5))); // Lose 5% per distraction
@@ -764,7 +781,7 @@ const Pomodoro = ({ output }) => {
   );
 };
 
-export const refreshFrequency = 100;
+export const refreshFrequency = false;
 
 export const className = `
   * { box-sizing: border-box; }
